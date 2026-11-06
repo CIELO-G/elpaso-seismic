@@ -24,24 +24,43 @@ const BLAST = '#2f6db5', QUAKE = '#d6452b';
  * SECTION was removed from index.html and would need putting back too. */
 const SHOW_RG = false;
 
-/* Move-out velocities, FITTED FROM THIS CATALOG's own picks — least
- * squares through the origin on t = distance / v:
+/* Move-out guides: typical local speeds, LINED UP WITH THIS EVENT's picks.
  *
- *   146 P picks -> 3.94 km/s      94 S picks -> 2.53 km/s
+ * The catalog origin times are early. Locations come from a deliberately
+ * slow homogeneous model with free depth, so many blasts solve several km
+ * deep with an origin time ~1.4 s before the real one. A line through
+ * (0 s, 0 km) then has to be fitted absurdly slow to reach the picks at
+ * all (it was 3.94 / 2.53 km/s), and it still crosses them at the wrong
+ * slope. Fitting a common slope plus one time shift per event to all
+ * 587 picks (2026-11-06) gives:
  *
- * These replace the textbook 6.0 / 3.5 that used to be here. Those are
- * whole-crust values and far too fast for these shallow local paths: at
- * 70 km they put the P guide 6 s early, so the move-out lines visibly
- * missed the pick dots on the record section. The fitted pair has a
- * Vp/Vs of 1.56, so the picks are internally consistent.
+ *   through the origin      P 4.32  S 2.56 km/s   median |miss| 0.68 s
+ *   slope + event shift     P 5.8   S 3.1  km/s   median |miss| 0.28 s
+ *
+ * So the guides use 5.8 / 3.1 and start at guideShift(ev): the median of
+ * (pick time - distance / speed) over the event's own picks. The guides
+ * then follow the dots with a physical slope, and the page says how far
+ * after the catalog origin time they start.
  *
  * SP_K is the single-station distance rule, distance ≈ (S−P) × SP_K,
- * fitted directly against 88 station pairs rather than derived from
- * Vp·Vs/(Vp−Vs). Direct fit: 15% median error. The derived value (7.04)
- * gives 40%, and the old textbook 8.4 gave 67%.
+ * fitted directly against 88 station pairs. S−P does not depend on the
+ * origin time, so it is unaffected by the shift.
  *
  * REFIT these if the catalog grows substantially — see the README. */
-const V_P = 3.94, V_S = 2.53, SP_K = 5.66;
+const V_P = 5.8, V_S = 3.1, SP_K = 5.66;
+const DEFAULT_SHIFT = 1.4;   // catalog median, for an event with no usable picks
+
+function guideShift(ev) {
+  if (!ev) return 0;
+  const dist = Object.fromEntries((ev.traces || []).map(tr => [tr.station, tr.distance_km]));
+  const r = (ev.picks || [])
+    .filter(p => dist[p.station] != null && (p.phase === 'P' || p.phase === 'S'))
+    .map(p => p.t - dist[p.station] / (p.phase === 'P' ? V_P : V_S))
+    .sort((a, b) => a - b);
+  if (!r.length) return DEFAULT_SHIFT;
+  const m = r.length >> 1;
+  return r.length % 2 ? r[m] : (r[m - 1] + r[m]) / 2;
+}
 
 const GUIDES = [
   { name: 'P',  v: V_P, color: '#ff6b6b' },
@@ -78,10 +97,10 @@ function drawTrace(canvas, trace, picks, height = 84) {
   const t1 = trace.t0 + trace.dt * n;
   const xOf = t => W * (t - trace.t0) / (t1 - trace.t0);
 
-  // predicted move-out for each phase, off by default (see GUIDES)
+  // predicted arrival for each phase, off by default (see GUIDES)
   if (showGuides) {
     for (const g of GUIDES) {
-      const x = xOf(trace.distance_km / g.v);
+      const x = xOf(guideShift(currentEvent) + trace.distance_km / g.v);
       if (x < 0 || x > W) continue;
       ctx.strokeStyle = g.color;
       ctx.globalAlpha = 0.55;

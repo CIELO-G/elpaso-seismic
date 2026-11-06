@@ -37,7 +37,7 @@ function drawRecordSection(canvas, ev) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const padL = 52 * dpr, padR = 16 * dpr, padT = 18 * dpr, padB = 34 * dpr;
+  const padL = 52 * dpr, padR = 16 * dpr, padT = 18 * dpr, padB = 46 * dpr;
   const plotW = W - padL - padR, plotH = H - padT - padB;
 
   const traces = ev.traces;
@@ -61,7 +61,7 @@ function drawRecordSection(canvas, ev) {
   for (let t = 0; t <= tMax; t += tStep) {
     if (t < tMin) continue;
     ctx.beginPath(); ctx.moveTo(x(t), padT); ctx.lineTo(x(t), padT + plotH); ctx.stroke();
-    ctx.fillText(t + 's', x(t), H - 12 * dpr);
+    ctx.fillText(t + 's', x(t), H - 26 * dpr);
   }
   const dStep = dMax > 80 ? 25 : dMax > 40 ? 20 : 10;
   ctx.textAlign = 'right';
@@ -71,22 +71,24 @@ function drawRecordSection(canvas, ev) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillText('seconds after the event', padL + plotW / 2, H - 1 * dpr);
+  ctx.fillText('seconds after the event', padL + plotW / 2, H - 8 * dpr);
 
-  // ── move-out lines: d = v*t, straight through the origin
+  // ── move-out lines: d = v*(t - shift), lined up on this event's picks
+  //    (see guideShift in waveforms.js for why they don't start at 0 s)
+  const t0g = guideShift(ev);
   for (const g of GUIDES) {
     ctx.strokeStyle = g.color; ctx.globalAlpha = 0.5;
     ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath();
-    ctx.moveTo(x(0), y(0));
-    ctx.lineTo(x(dMax / g.v), y(dMax));
+    ctx.moveTo(x(t0g), y(0));
+    ctx.lineTo(x(t0g + dMax / g.v), y(dMax));
     ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
 
     // label it where it leaves the top of the plot
     ctx.fillStyle = g.color; ctx.textAlign = 'left';
     ctx.font = `${11 * dpr}px ui-monospace, monospace`;
-    const lx = Math.min(x(dMax / g.v) + 4 * dpr, W - padR - 18 * dpr);
+    const lx = Math.min(x(t0g + dMax / g.v) + 4 * dpr, W - padR - 18 * dpr);
     ctx.fillText(g.name, lx, padT + 12 * dpr);
   }
 
@@ -300,8 +302,8 @@ function fail(msg) {
   const setLegend = () => {
     const lp = document.getElementById('legend-p');
     const ls = document.getElementById('legend-s');
-    if (lp) lp.textContent = t('event.pMoveout', { v: V_P.toFixed(2) });
-    if (ls) ls.textContent = t('event.sMoveout', { v: V_S.toFixed(2) });
+    if (lp) lp.textContent = t('event.pMoveout', { v: V_P.toFixed(1) });
+    if (ls) ls.textContent = t('event.sMoveout', { v: V_S.toFixed(1) });
   };
   setLegend();
   if (typeof onLangChange === 'function') onLangChange(setLegend);
@@ -323,6 +325,9 @@ function fail(msg) {
       : ev.traces.length < 3
         ? t('event.recordNoteFew', { n: ev.traces.length })
         : t('event.recordNote', { n: ev.traces.length, km: spread.toFixed(0) });
+    if (ev.traces.length) document.getElementById('record-note').textContent +=
+      ' ' + t('event.guideNote', { vp: V_P.toFixed(1), vs: V_S.toFixed(1),
+                                    s: guideShift(ev).toFixed(1) });
   };
   paintRecordNote();
 

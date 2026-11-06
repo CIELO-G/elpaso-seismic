@@ -21,7 +21,7 @@ const PHASE_KEYS = {
   rg: 'wave.rg',
 };
 
-const VEL = { p: V_P, s: V_S, rg: 1.8 };   // fitted — see waveforms.js
+const VEL = { p: V_P, s: V_S, rg: 1.8 };   // see waveforms.js
 
 // ── Geometry ───────────────────────────────────────────────────────
 function traceFor(el) {
@@ -41,10 +41,11 @@ function arrivals(tr) {
   const picks = (currentEvent?.picks || []).filter(p => p.station === tr.station);
   const pick = ph => picks.find(p => p.phase === ph)?.t ?? null;
   const P = pick('P'), S = pick('S');
+  const t0 = guideShift(currentEvent);  // same start as the guides
   return {
-    p:  P ?? tr.distance_km / VEL.p,   pMeasured: P !== null,
-    s:  S ?? tr.distance_km / VEL.s,   sMeasured: S !== null,
-    rg: tr.distance_km / VEL.rg,       rgMeasured: false,
+    p:  P ?? t0 + tr.distance_km / VEL.p,   pMeasured: P !== null,
+    s:  S ?? t0 + tr.distance_km / VEL.s,   sMeasured: S !== null,
+    rg: t0 + tr.distance_km / VEL.rg,       rgMeasured: false,
   };
 }
 
