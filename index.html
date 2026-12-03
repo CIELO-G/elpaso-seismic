@@ -38,6 +38,7 @@
       <a href="#about" data-i18n="nav.about">About</a>
       <a href="#events" data-i18n="nav.events">Events</a>
       <a href="#blasts" data-i18n="nav.blasts">Blasts &amp; earthquakes</a>
+      <a href="#regional" data-i18n="nav.regional">Region</a>
       <a href="#felt" data-i18n="nav.felt">Felt shaking?</a>
       <a href="#how" data-i18n="nav.how">How it works</a>
     </nav>
@@ -201,6 +202,36 @@
     </p>
   </section>
 
+  <!-- ── Earthquakes in the wider region (live from USGS) ─────────── -->
+  <section class="section" id="regional">
+    <h2 data-i18n="regional.h2">Earthquakes in the wider region</h2>
+    <div class="regional-grid">
+      <div>
+        <div class="prose">
+          <p id="regional-lead"></p>
+          <p class="regional-largest" id="regional-largest"></p>
+        </div>
+        <div class="panel regional-panel">
+          <p class="panel-sub" id="regional-status" role="status" aria-live="polite"></p>
+          <div id="regional-list" class="regional-list"></div>
+          <p class="panel-tools"><a id="regional-more" href="https://earthquake.usgs.gov/earthquakes/map/"
+             target="_blank" rel="noopener" data-i18n="regional.more">Open the full USGS map</a></p>
+        </div>
+        <p class="small" id="regional-note"></p>
+      </div>
+      <div class="map-col regional-map-col">
+        <div class="map-frame regional-frame">
+          <div id="regional-map"></div>
+          <div class="map-legend">
+            <span><i class="key eq"></i><span data-i18n="regional.legendQuake">USGS earthquake</span></span>
+            <span><i class="key sta"></i><span data-i18n="regional.legendNet">El Paso network</span></span>
+          </div>
+        </div>
+        <p class="map-caption" id="regional-caption"></p>
+      </div>
+    </div>
+  </section>
+
   <!-- ── Felt shaking ─────────────────────────────────────────────── -->
   <section class="section faq" id="felt">
     <h2 data-i18n="felt.h2">Felt shaking?</h2>
@@ -270,7 +301,8 @@
      waveforms.js holds the drawing code shared with event.html; site.js
      defines `map`/`markers`/`catalog` and publishes window.siteReady;
      filters.js owns the shared filter state; clusters.js stamps site
-     membership onto the catalog before charts.js first draws. -->
+     membership onto the catalog before charts.js first draws. regional.js
+     is independent of all of it: its own map, its own USGS fetch. -->
 <script src="assets/i18n.js"></script>
 <script src="assets/basemaps.js"></script>
 <script src="assets/places.js"></script>
@@ -280,5 +312,6 @@
 <script src="assets/clusters.js"></script>
 <script src="assets/charts.js"></script>
 <script src="assets/waves.js"></script>
+<script src="assets/regional.js"></script>
 </body>
 </html>

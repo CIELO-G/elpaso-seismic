@@ -29,6 +29,7 @@ is plain HTML/CSS/JS, no build step and no framework:
 | `assets/clusters.js` | groups blasts into quarry sites, draws the rings |
 | `assets/charts.js` | the four activity histograms |
 | `assets/waves.js` | makes each waveform explorable — cursor, phase windows, explainer |
+| `assets/regional.js` | front page only: **earthquakes within 500 km, live from the USGS** — its own map and list, no export involved |
 | `tools/validate_palette.py` | checks data colours against a surface; not shipped to the site |
 
 ### Colour rules
@@ -267,6 +268,17 @@ Built:
       result count.
 - [x] "Felt something?" FAQ linking USGS Did-You-Feel-It.
 - [x] Move-out guides drawn over the waveforms (P and S).
+- [x] Front page opens on the newest event; All / Blasts / Earthquakes
+      switch and a CSV download (of whatever the list is showing) in the
+      event list; newer / older links, copy-link and the raw JSON on the
+      event page.
+- [x] **Regional earthquakes, live.** `assets/regional.js` asks the USGS
+      event service directly from the browser (it allows cross-origin
+      requests) for everything M3+ within 500 km over the last 90 days and
+      draws it on its own map with a list. Nothing is exported for it, so
+      it keeps working between pipeline runs; if the USGS is unreachable
+      the section says so and the rest of the page is unaffected. Place
+      names are the USGS's own and English only.
 - [x] Interactive waveforms. Hover or arrow along any trace and it names
       the part of the wave you are on (noise / P / S / coda) and
       shades that window; click for a full explanation with this trace's
