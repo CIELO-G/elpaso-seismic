@@ -170,8 +170,15 @@ function addStationControl(map, layers, { position = 'topright' } = {}) {
 }
 
 // ── Event detail panel ─────────────────────────────────────────────
-async function showEvent(id) {
+/* `auto` = the page chose this event itself (the newest, on first load, when
+ * the URL names none). Then: no popup over the map, no hash written into the
+ * URL, and a small eyebrow saying why this event is showing. */
+let autoSelected = false;
+async function showEvent(id, { auto = false } = {}) {
   const ev = await loadJSON(`data/events/${id}.json`);
+  autoSelected = auto;
+  const eyebrow = document.getElementById('detail-eyebrow');
+  if (eyebrow) eyebrow.hidden = !auto;
   document.getElementById('detail-hint').style.display = 'none';
   document.getElementById('detail-title').textContent =
     `${typeLabel(ev.event_type)}, ${fmtMag(ev.magnitude)}`;
@@ -208,6 +215,7 @@ async function showEvent(id) {
     r.classList.toggle('active', on);
     r.setAttribute('aria-current', on ? 'true' : 'false');
   });
+  if (auto) return;
   if (markers[id]) markers[id].openPopup();
   history.replaceState(null, '', '#' + id);
 }
@@ -355,7 +363,7 @@ window.siteReady = (async function init() {
     // the rebuilt rows are all visible again; re-apply the active filters
     // (and their chip text, now in the new language)
     if (typeof applyFilters === 'function') applyFilters();
-    if (currentEvent) showEvent(currentEvent.event_id);
+    if (currentEvent) showEvent(currentEvent.event_id, { auto: autoSelected });
   });
 
   wireScrollSpy();
@@ -364,7 +372,13 @@ window.siteReady = (async function init() {
   // positional ids (data/aliases.json), and a hash changed in place
   const openFromHash = async () => {
     let want = decodeURIComponent(location.hash.slice(1));
-    if (!want || currentEvent?.event_id === want) return;
+    // no event named: open the newest one, so the first screen shows
+    // seismograms instead of an empty box
+    if (!want) {
+      if (!currentEvent && catalog.length) showEvent(catalog[0].event_id, { auto: true });
+      return;
+    }
+    if (currentEvent?.event_id === want) return;
     if (!catalog.some(e => e.event_id === want)) {
       const aliases = await loadJSON('data/aliases.json').catch(() => ({}));
       want = aliases[want];
