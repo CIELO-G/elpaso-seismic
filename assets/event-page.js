@@ -257,6 +257,64 @@ function renderLocator(ev, stations) {
     t('event.depthNote', { d: d.toFixed(2) });
 }
 
+/* Newer / older links, a copy-link button and the raw JSON. The catalog is
+ * newest first, so "newer" is the previous row. Both links are rendered
+ * even when one has nothing to point at — hidden, not removed — so the
+ * row keeps its shape at either end of the catalog. */
+function renderNav(ev, catalog) {
+  const nav = document.getElementById('ev-nav');
+  if (!nav) return;
+  const i = catalog.findIndex(e => e.event_id === ev.event_id);
+  const set = (id, target) => {
+    const a = document.getElementById(id);
+    if (!a) return;
+    a.classList.toggle('is-off', !target);
+    a.setAttribute('aria-hidden', target ? 'false' : 'true');
+    a.tabIndex = target ? 0 : -1;
+    if (target) {
+      a.href = `event.html#${target.event_id}`;
+      a.title = `${typeLabel(target.event_type)} ${fmtMag(target.magnitude)} · ${localFmt().format(new Date(target.time))}`;
+    }
+  };
+  set('ev-newer', i > 0 ? catalog[i - 1] : null);
+  set('ev-older', i >= 0 && i < catalog.length - 1 ? catalog[i + 1] : null);
+
+  const json = document.getElementById('ev-json');
+  if (json) {
+    json.href = `data/events/${ev.event_id}.json`;
+    json.setAttribute('download', `${ev.event_id}.json`);
+  }
+
+  const copy = document.getElementById('ev-copy');
+  if (copy && !copy.dataset.wired) {
+    copy.dataset.wired = '1';
+    const canShare = !!(navigator.share && /Mobi|Android/i.test(navigator.userAgent));
+    const paint = () => { copy.textContent = t(canShare ? 'event.share' : 'event.copyLink'); };
+    paint();
+    if (typeof onLangChange === 'function') onLangChange(paint);
+    copy.addEventListener('click', async () => {
+      const url = location.href;
+      try {
+        if (canShare) { await navigator.share({ title: document.title, url }); return; }
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+        } else {
+          // plain-http preview or an older browser: the selection route
+          const ta = document.createElement('textarea');
+          ta.value = url; ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        copy.textContent = t('event.copied');
+        setTimeout(paint, 1600);
+      } catch { /* cancelled share, or clipboard refused: the URL bar still has it */ }
+    });
+  }
+  nav.hidden = false;
+}
+
 function fail(msg) {
   document.getElementById('ev-title').textContent = t('event.notFound');
   document.getElementById('ev-sub').textContent = msg;
@@ -281,13 +339,15 @@ function fail(msg) {
     }
   }
 
-  let ev, stations, meta;
+  let ev, stations, meta, catalog = [];
   try {
     [ev, stations, meta] = await Promise.all([
       loadJSON(`data/events/${id}.json`),
       loadJSON('data/stations.json'),
       loadJSON('data/meta.json'),
     ]);
+    // the catalog only feeds the newer / older links: never fatal
+    catalog = await loadJSON('data/catalog.json').catch(() => []);
   } catch {
     fail(t('event.badId', { id }));
     return;
@@ -295,6 +355,7 @@ function fail(msg) {
 
   currentEvent = ev;
   renderHead(ev);
+  renderNav(ev, catalog);
   renderPicks(ev);
 
   // the legend states the velocity actually used, so it cannot drift
@@ -360,6 +421,7 @@ function fail(msg) {
   onLangChange(() => {
     applyI18n();
     renderHead(ev);
+    renderNav(ev, catalog);
     renderPicks(ev);
     renderWaves('detail-waves', 96);
     paintRecordNote();

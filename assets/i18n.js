@@ -201,6 +201,13 @@ const STRINGS = {
     'event.recordNote': '{n} stations spanning {km} km. The further up the plot, the further the station, and the wider the gap between the P and S dots, because S loses ground the whole way.',
     'event.depthNote': 'Reported depth {d} km. Depth is the least well resolved number in a shallow local catalog: a majority of events here solve to a depth above the reference datum, which is why it is reported but not plotted.',
     'event.localTime': 'local time',
+    'event.navLabel': 'Other events',
+    'event.newer': 'Newer event',
+    'event.older': 'Older event',
+    'event.copyLink': 'Copy link',
+    'event.copied': 'Link copied',
+    'event.share': 'Share',
+    'event.download': 'Download data (JSON)',
 
     // ── places
     'place.of': '{km} km {dir} of {place}',
@@ -415,6 +422,13 @@ const STRINGS = {
     'event.recordNote': '{n} estaciones repartidas en {km} km. Entre más arriba en la gráfica, más lejos está la estación, y más amplia es la separación entre los puntos P y S, porque la S va perdiendo terreno todo el camino.',
     'event.depthNote': 'Profundidad reportada: {d} km. La profundidad es el dato peor resuelto en un catálogo local somero; la mayoría de los eventos aquí resultan a una profundidad por encima del nivel de referencia, y por eso se reporta pero no se grafica.',
     'event.localTime': 'hora local',
+    'event.navLabel': 'Otros eventos',
+    'event.newer': 'Evento más reciente',
+    'event.older': 'Evento anterior',
+    'event.copyLink': 'Copiar enlace',
+    'event.copied': 'Enlace copiado',
+    'event.share': 'Compartir',
+    'event.download': 'Descargar datos (JSON)',
 
     // ── places
     'place.of': '{km} km al {dir} de {place}',

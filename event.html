@@ -53,6 +53,17 @@
     <p class="event-sub" id="ev-sub"></p>
 
     <dl class="ev-facts" id="ev-facts"></dl>
+
+    <nav class="ev-nav" id="ev-nav" data-i18n-attr="aria-label:event.navLabel" hidden>
+      <a id="ev-newer" class="ev-nav-link" href="#"><span aria-hidden="true">&larr;</span>
+        <span data-i18n="event.newer">Newer event</span></a>
+      <span class="ev-nav-tools">
+        <button type="button" id="ev-copy" class="ev-tool"></button>
+        <a id="ev-json" class="ev-tool" download data-i18n="event.download">Download data (JSON)</a>
+      </span>
+      <a id="ev-older" class="ev-nav-link" href="#"><span data-i18n="event.older">Older event</span>
+        <span aria-hidden="true">&rarr;</span></a>
+    </nav>
   </section>
 
   <!-- ── Record section: the marquee figure ───────────────────────── -->
