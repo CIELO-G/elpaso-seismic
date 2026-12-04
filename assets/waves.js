@@ -31,8 +31,11 @@ function traceFor(el) {
   return tr ? { div, tr } : null;
 }
 
-function windowOf(tr) {
-  const t0 = tr.t0, t1 = tr.t0 + tr.dt * tr.minmax.length;
+// The window on screen, shared by every trace (see viewWindow in
+// waveforms.js) — zoomed or not, a fraction of the plot width is the same
+// moment on every row.
+function windowOf() {
+  const [t0, t1] = viewWindow();
   return { t0, t1, span: t1 - t0 };
 }
 
@@ -95,6 +98,15 @@ function paintCursor(div, frac) {
 
   cur.style.left = (frac * 100).toFixed(2) + '%';
   cur.hidden = false;
+  // the same instant on every other row, so the move-out is visible at
+  // a glance: the cursor lands before P on a near station and after it
+  // on a far one
+  for (const other of div.parentElement.querySelectorAll('.trace')) {
+    if (other === div) continue;
+    const oc = other.querySelector('.wave-cursor');
+    oc.style.left = cur.style.left;
+    oc.hidden = false;
+  }
 
   const [a, b] = regionBounds(kind, tr);
   reg.style.left = (a * 100).toFixed(2) + '%';
@@ -111,7 +123,8 @@ function paintCursor(div, frac) {
 }
 
 function clearCursor(div) {
-  div.querySelectorAll('.wave-cursor, .wave-region, .wave-readout')
+  const scope = div.parentElement || div;
+  scope.querySelectorAll('.wave-cursor, .wave-region, .wave-readout')
     .forEach(el => { el.hidden = true; });
 }
 
@@ -205,6 +218,7 @@ function wireWaves(hostId = 'detail-waves') {
   host.addEventListener('click', e => {
     const plot = e.target.closest('.trace-plot');
     if (!plot) return;
+    if (typeof waveDragEnded !== 'undefined' && waveDragEnded) return;  // a zoom, not a click
     const div = plot.closest('.trace');
     showWaveExplainer(div, paintCursor(div, fracFrom(e, plot)));
   });

@@ -16,8 +16,11 @@
  * the copies in basemaps.js, charts.js and waveforms.js to match.
  *
  * Text never wears a data colour; identity comes from a swatch beside it.
- * The waveform canvases stay black in both themes: they are instrument
- * readouts, drawn with bright phase colours that need the dark ground.
+ * The waveform plots follow the theme through the --plot-* tokens, which
+ * waveforms.js reads at draw time: ink traces on paper in the light theme,
+ * light traces on a dark surface in the dark one. Picks are red / green
+ * (--p-ink / --s-ink); PREDICTED arrivals are teal / amber (--pred-*) so
+ * a guess never wears a measurement's colour.
  */
 
 :root {
@@ -64,10 +67,17 @@
   --s-bg:       rgba(31,157,69,.12);
 
   --ring:       #c9d1d9;
-  --trace:      #22c3e6;
-  --p-wave:     #ff6b6b;
-  --s-wave:     #7ee787;
   --rg-wave:    #ffd23f;
+
+  /* waveform plots (waveforms.js reads these at draw time) */
+  --plot-bg:       #ffffff;
+  --plot-ink:      #1a1f26;
+  --plot-grid:     #e8ebee;
+  --plot-zero:     #d5d9de;
+  --plot-axis-ink: #5f6873;
+  --plot-label-bg: rgba(255,255,255,.86);
+  --pred-p:        #1f7f93;
+  --pred-s:        #a8701a;
 
   --sans:  "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
@@ -110,6 +120,15 @@
   --p-bg:       rgba(255,107,107,.16);
   --s-ink:      #8ef09a;
   --s-bg:       rgba(126,231,135,.16);
+
+  --plot-bg:       #15171a;
+  --plot-ink:      #dfe3e8;
+  --plot-grid:     #24282e;
+  --plot-zero:     #30353c;
+  --plot-axis-ink: #969ea9;
+  --plot-label-bg: rgba(21,23,26,.86);
+  --pred-p:        #5fc3d6;
+  --pred-s:        #e0a94a;
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -372,32 +391,69 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 20px 80px; }
 }
 .guide-row input { accent-color: var(--accent); cursor: pointer; }
 
-/* waveform strips stay black — they are instrument readouts */
-.trace { margin-bottom: 12px; position: relative; }
-.trace-label { font-size: 13px; color: var(--ink-3); margin-bottom: 3px; font-family: var(--mono); }
-.trace-plot {
-  position: relative; cursor: crosshair; border-radius: 4px; overflow: hidden;
-  border: 1px solid var(--dark-border);
+/* ── Waveform stack (assets/waveforms.js) ───────────────────────── */
+
+.wave-toolbar {
+  display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap;
+  margin-bottom: 10px;
 }
-.trace canvas { width: 100%; height: 84px; display: block; background: var(--dark); }
+.wave-seg {
+  display: inline-flex;
+  border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden;
+}
+.wave-seg button {
+  background: var(--bg); color: var(--ink-2); border: 0;
+  padding: 4px 10px; font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.wave-seg button + button { border-left: 1px solid var(--border-2); }
+.wave-seg button:hover { background: var(--surface-2); }
+.wave-seg button.on { background: var(--accent); color: #fff; }
+.wave-seg button:focus-visible { outline-offset: -2px; }
+.wave-zoom-chip { font-family: var(--mono); font-weight: 600; }
+.wave-norm { color: var(--ink-3); font-size: 12.5px; margin-left: auto; }
+
+/* the rows butt together on one axis, like a record section */
+.wave-stack {
+  border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden;
+  background: var(--plot-bg);
+}
+.trace { position: relative; }
+.trace + .trace { border-top: 1px solid var(--border); }
+.trace-plot { position: relative; cursor: crosshair; overflow: hidden; }
+.trace canvas { width: 100%; height: 100%; display: block; }
+.trace-label {
+  position: absolute; top: 4px; left: 5px; z-index: 2; pointer-events: none;
+  font-family: var(--mono); font-size: 11.5px; color: var(--ink-2);
+  background: var(--plot-label-bg); padding: 1px 5px; border-radius: 3px;
+}
+.trace-label b { color: var(--ink); font-weight: 700; }
+.wave-axis { border-top: 1px solid var(--border-2); }
+.wave-axis canvas { width: 100%; height: 26px; display: block; }
 
 /* ── Interactive waveforms (assets/waves.js) ────────────────────── */
 
 .wave-region {
   position: absolute; top: 0; bottom: 0; z-index: 1;
-  background: rgba(255,255,255,.1);
-  border-left: 1px solid rgba(255,255,255,.35);
-  border-right: 1px solid rgba(255,255,255,.35);
+  background: var(--accent-dim);
+  border-left: 1px solid var(--accent);
+  border-right: 1px solid var(--accent);
+  opacity: .8; pointer-events: none;
+}
+.wave-select {
+  position: absolute; top: 0; bottom: 0; z-index: 1;
+  background: var(--accent-dim);
+  outline: 1px solid var(--accent); outline-offset: -1px;
   pointer-events: none;
 }
 .wave-cursor {
   position: absolute; top: 0; bottom: 0; width: 1px; z-index: 2;
-  background: #fff; opacity: .85; pointer-events: none;
+  background: var(--ink); opacity: .55; pointer-events: none;
 }
 .wave-readout {
   position: absolute; top: 6px; z-index: 3;
-  background: rgba(12,12,12,.94); color: var(--dark-ink);
-  border: 1px solid var(--dark-border); border-radius: 4px;
+  background: var(--tip-bg); color: var(--tip-ink);
+  border-radius: 4px;
   padding: 3px 7px; font-family: var(--mono); font-size: 11px;
   white-space: nowrap; pointer-events: none;
 }
@@ -410,8 +466,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 20px 80px; }
 .we-head { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
 .we-head h3 { font-size: 17px; flex: 1; margin: 0; }
 .we-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-3); }
-.we-dot.p  { background: var(--p-wave); }
-.we-dot.s  { background: var(--s-wave); }
+.we-dot.p  { background: var(--p-ink); }
+.we-dot.s  { background: var(--s-ink); }
 .we-dot.rg { background: var(--rg-wave); }
 .we-close {
   background: none; border: 0; color: var(--ink-3); cursor: pointer;
@@ -698,7 +754,7 @@ main > section.picks, main > section.locator {
 
 .record-frame { margin: 0; }
 .record-plot {
-  background: var(--dark); border: 1px solid var(--dark-border);
+  background: var(--plot-bg); border: 1px solid var(--border-2);
   border-radius: var(--radius); overflow: hidden;
 }
 #record-canvas { display: block; width: 100%; height: 420px; }
@@ -707,10 +763,13 @@ main > section.picks, main > section.locator {
   color: var(--ink-2); font-size: 14.5px;
 }
 .record-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.record-legend .ev-tool { margin-left: auto; }
 .key-line { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
-.key-line.p { border-color: var(--p-wave); }
-.key-line.s { border-color: var(--s-wave); }
-.key-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--ink-2); }
+.key-line.p { border-color: var(--pred-p); }
+.key-line.s { border-color: var(--pred-s); }
+.key-tick { width: 2px; height: 13px; display: inline-block; }
+.key-tick.p { background: var(--p-ink); }
+.key-tick.s { background: var(--s-ink); margin-left: -3px; }
 
 .table-wrap { overflow-x: auto; }
 .picks-table {
@@ -806,5 +865,5 @@ main > section.picks, main > section.locator {
 
 /* ── Bold text on the dark surfaces ─────────────────────────────── */
 
-.chart-tip b,
-.wave-readout b { color: var(--dark-ink); }
+.chart-tip b { color: var(--dark-ink); }
+.wave-readout b { color: var(--tip-ink); }

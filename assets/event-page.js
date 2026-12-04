@@ -31,103 +31,123 @@ const fmtMag = m => (m == null ? 'M?' : 'M' + m.toFixed(1));
 // Distance up the y axis, time along x. A phase with velocity v satisfies
 // d = v*t, so on these axes it is a straight line through the origin —
 // which is the whole point of drawing it this way: the fan IS the physics.
+// Shares the time window, axis mode and colours with the trace stack
+// (waveforms.js), so zooming the stack zooms this too.
 function drawRecordSection(canvas, ev) {
   const dpr = window.devicePixelRatio || 1;
-  const W = canvas.clientWidth * dpr, H = RECORD_H * dpr;
+  const cssW = canvas.clientWidth;
+  const W = cssW * dpr, H = RECORD_H * dpr;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
+  const c = plotColors();
 
-  const padL = 52 * dpr, padR = 16 * dpr, padT = 18 * dpr, padB = 46 * dpr;
+  const padL = 56 * dpr, padR = 14 * dpr, padT = 14 * dpr, padB = 44 * dpr;
   const plotW = W - padL - padR, plotH = H - padT - padB;
 
   const traces = ev.traces;
-  const tMin = Math.min(...traces.map(t => t.t0));
-  const tMax = Math.max(...traces.map(t => t.t0 + t.dt * t.minmax.length));
+  const [v0, v1] = viewWindow();
   const dMax = Math.max(...traces.map(t => t.distance_km)) * 1.12;
 
-  const x = t => padL + plotW * (t - tMin) / (tMax - tMin);
+  const x = t => padL + plotW * (t - v0) / (v1 - v0);
   const y = d => padT + plotH * (1 - d / dMax);
 
-  ctx.fillStyle = '#0c0c0c';
+  ctx.fillStyle = c.bg;
   ctx.fillRect(0, 0, W, H);
 
   // ── grid + axes
-  ctx.font = `${10 * dpr}px ui-monospace, monospace`;
-  ctx.strokeStyle = '#26282c'; ctx.lineWidth = dpr;
-  ctx.fillStyle = '#9aa3ae';
-
-  const tStep = tMax > 60 ? 20 : tMax > 30 ? 10 : 5;
+  ctx.font = `${10.5 * dpr}px ${c.mono}`;
+  ctx.lineWidth = dpr;
+  ctx.fillStyle = c.axis;
+  const { step, ticks } = axisTicks(v0, v1, cssW - 70);
   ctx.textAlign = 'center';
-  for (let t = 0; t <= tMax; t += tStep) {
-    if (t < tMin) continue;
-    ctx.beginPath(); ctx.moveTo(x(t), padT); ctx.lineTo(x(t), padT + plotH); ctx.stroke();
-    ctx.fillText(t + 's', x(t), H - 26 * dpr);
+  for (const tk of ticks) {
+    const xx = Math.round(x(tk)) + 0.5;
+    ctx.strokeStyle = c.grid;
+    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + plotH); ctx.stroke();
+    ctx.strokeStyle = c.axis;
+    ctx.beginPath(); ctx.moveTo(xx, padT + plotH); ctx.lineTo(xx, padT + plotH + 5 * dpr); ctx.stroke();
+    ctx.fillText(axisLabel(tk, step), xx, H - 26 * dpr);
   }
-  const dStep = dMax > 80 ? 25 : dMax > 40 ? 20 : 10;
+  const dStep = dMax > 80 ? 25 : dMax > 40 ? 10 : dMax > 16 ? 5 : 2;
   ctx.textAlign = 'right';
   for (let d = 0; d <= dMax; d += dStep) {
-    ctx.beginPath(); ctx.moveTo(padL, y(d)); ctx.lineTo(W - padR, y(d)); ctx.stroke();
-    ctx.fillText(d + ' km', padL - 8 * dpr, y(d) + 3.5 * dpr);
+    const yy = Math.round(y(d)) + 0.5;
+    ctx.strokeStyle = c.grid;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+    ctx.fillText(d + ' km', padL - 8 * dpr, yy + 3.5 * dpr);
   }
-
+  ctx.strokeStyle = c.axis;
+  ctx.strokeRect(padL + 0.5, padT + 0.5, plotW, plotH);
   ctx.textAlign = 'center';
-  ctx.fillText('seconds after the event', padL + plotW / 2, H - 8 * dpr);
+  ctx.fillText(axisTitle(), padL + plotW / 2, H - 8 * dpr);
+
+  // everything else stays inside the frame
+  ctx.save();
+  ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
 
   // ── move-out lines: d = v*(t - shift), lined up on this event's picks
   //    (see guideShift in waveforms.js for why they don't start at 0 s)
   const t0g = guideShift(ev);
+  ctx.font = `${11 * dpr}px ${c.mono}`;
   for (const g of GUIDES) {
-    ctx.strokeStyle = g.color; ctx.globalAlpha = 0.5;
-    ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeStyle = c[g.key]; ctx.globalAlpha = 0.85;
+    ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineWidth = 1.5 * dpr;
     ctx.beginPath();
     ctx.moveTo(x(t0g), y(0));
     ctx.lineTo(x(t0g + dMax / g.v), y(dMax));
     ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
 
-    // label it where it leaves the top of the plot
-    ctx.fillStyle = g.color; ctx.textAlign = 'left';
-    ctx.font = `${11 * dpr}px ui-monospace, monospace`;
-    const lx = Math.min(x(t0g + dMax / g.v) + 4 * dpr, W - padR - 18 * dpr);
-    ctx.fillText(g.name, lx, padT + 12 * dpr);
+    // label it where it leaves the plot: the top edge, or the right edge
+    // when the window ends before it gets there
+    const tTop = t0g + dMax / g.v;
+    const atTop = tTop <= v1;
+    const lx = atTop ? x(tTop) + 4 * dpr : W - padR - 4 * dpr;
+    const ly = atTop ? padT + 12 * dpr : y((v1 - t0g) * g.v) - 4 * dpr;
+    pillText(ctx, `${g.name} ${g.v.toFixed(1)} km/s`, lx, ly, c[g.key], c.label,
+      atTop ? 'left' : 'right');
   }
 
-  // ── one wiggle per station, centred on its own distance
-  const rowH = Math.min(34 * dpr, plotH / (traces.length * 1.6));
-  let lastLabelY = -Infinity;          // stations at similar distances collide
+  // ── one wiggle per station, centred on its own distance. The amplitude
+  //    is capped by the closest pair of stations so neighbours never
+  //    overprint, with a floor so two at the same distance still show.
+  const ys = traces.map(tr => y(tr.distance_km)).sort((a, b) => a - b);
+  let minGap = Infinity;
+  for (let i = 1; i < ys.length; i++) minGap = Math.min(minGap, ys[i] - ys[i - 1]);
+  const rowH = Math.max(8 * dpr,
+    Math.min(30 * dpr, plotH / (traces.length * 1.6), minGap * 0.55));
+  ctx.strokeStyle = c.ink; ctx.lineWidth = dpr; ctx.lineJoin = 'round';
+  for (const tr of traces) tracePath(ctx, tr, x, y(tr.distance_km), rowH, v0, v1);
+
+  // the analyst's picks, as ticks through this station's line
+  ctx.lineWidth = 2 * dpr;
   for (const tr of traces) {
-    const mm = tr.minmax, n = mm.length;
     const yc = y(tr.distance_km);
-    const tOf = i => tr.t0 + i * tr.dt;
-
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) ctx.lineTo(x(tOf(i)), yc - mm[i][1] * rowH);
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo(x(tOf(i)), yc - mm[i][0] * rowH);
-    ctx.closePath();
-    ctx.fillStyle = TRACE_INK;
-    ctx.fill();
-
-    // Station label above its own trace — but two stations at similar
-    // distances sit almost on top of each other, so drop the second one
-    // below its trace instead of letting the two labels overprint.
-    ctx.fillStyle = '#eef1f4'; ctx.textAlign = 'left';
-    ctx.font = `${10 * dpr}px ui-monospace, monospace`;
-    const above = yc - rowH - 4 * dpr;
-    const ly = Math.abs(above - lastLabelY) < 13 * dpr
-      ? yc + rowH + 11 * dpr : above;
-    ctx.fillText(tr.station, padL + 4 * dpr, ly);
-    lastLabelY = ly;
-
-    // the analyst's picks, as dots on this station's line
     for (const p of ev.picks.filter(p => p.station === tr.station)) {
-      ctx.fillStyle = p.phase === 'P' ? '#ff6b6b' : '#7ee787';
+      if (p.t < v0 || p.t > v1) continue;
+      ctx.strokeStyle = p.phase === 'P' ? c.pickP : c.pickS;
       ctx.beginPath();
-      ctx.arc(x(p.t), yc, 4 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#0c0c0c'; ctx.lineWidth = 2 * dpr;
+      ctx.moveTo(x(p.t), yc - rowH - 3 * dpr);
+      ctx.lineTo(x(p.t), yc + rowH + 3 * dpr);
       ctx.stroke();
     }
   }
+
+  // Station labels down the left margin. Two stations at similar
+  // distances would overprint, so the labels are pushed apart to a
+  // minimum spacing, in both directions, before any is drawn.
+  ctx.font = `${10.5 * dpr}px ${c.mono}`;
+  const gap = 13 * dpr;
+  const labels = traces
+    .map(tr => ({ text: tr.station, y: y(tr.distance_km) + 4 * dpr }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++)
+    labels[i].y = Math.max(labels[i].y, labels[i - 1].y + gap);
+  for (let i = labels.length - 2; i >= 0; i--)
+    labels[i].y = Math.min(labels[i].y, labels[i + 1].y - gap);
+  for (const l of labels) pillText(ctx, l.text, padL + 4 * dpr, l.y, c.ink, c.label);
+
+  ctx.restore();
 }
 
 // ── Page content ───────────────────────────────────────────────────
@@ -371,6 +391,21 @@ function fail(msg) {
 
   const canvas = document.getElementById('record-canvas');
   drawRecordSection(canvas, ev);
+  // zoom, axis mode and theme changes come through the stack's listeners
+  onViewChange(() => drawRecordSection(canvas, ev));
+
+  // the figure as a file: the canvas is already drawn at device resolution
+  const png = document.getElementById('record-png');
+  if (png) png.addEventListener('click', () => {
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `elpaso-${ev.event_id}-record-section.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }, 'image/png');
+  });
 
   const spread = Math.max(...ev.traces.map(x => x.distance_km)) -
                  Math.min(...ev.traces.map(x => x.distance_km));

@@ -285,6 +285,18 @@ Built:
       own numbers. Boundaries come from the event's **picks** where they
       exist and fall back to predicted arrivals otherwise — the panel says
       which, because a predicted arrival is not a measurement.
+- [x] **Waveform viewer.** Every trace in the stack sits on one common
+      time axis (each station keeps its own `t0`/`dt`, so a shorter archive
+      window stops early instead of being stretched), with a labelled axis
+      under the stack, the station label inside the plot, a synchronised
+      cursor across rows, and a toolbar: *Full record / Arrivals* window,
+      *Seconds / UTC* axis, drag-to-zoom (double-click resets). The record
+      section follows the same window and colours and can be saved as a
+      PNG. Plots follow the page theme through the `--plot-*` tokens;
+      analyst picks are red / green, PREDICTED arrivals teal / amber, so a
+      guess never wears a measurement's colour. The exported envelopes are
+      normalised per trace, so there is no true-amplitude mode: the toolbar
+      says so.
 
 Turned off for now:
 
