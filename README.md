@@ -215,6 +215,14 @@ Any static file server works:
     python3 -m http.server 8080
     # -> http://localhost:8080
 
+Every local script and stylesheet is referenced with a version query
+(`assets/site.js?v=20261204a`). **Bump that token in both HTML files
+whenever you change anything under `assets/`.** Without it a browser
+can keep an old script next to a new page for as long as its heuristic
+cache allows (GitHub Pages serves ten-minute caching; a plain local
+server serves none, and Chrome then caches for a long time), and the
+page silently calls functions that do not exist in the stale file.
+
 ### Base maps
 
 Two backdrops, switchable on either map (`assets/basemaps.js`):
